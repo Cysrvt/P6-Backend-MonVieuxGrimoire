@@ -6,12 +6,12 @@ const router = express.Router();
 router.post('/', booksCtrl.createBook)
 // router.post('/:id/rating')
 
-// router.put('/:id')
+router.put('/:id', booksCtrl.updateBook)
 
-// router.delete('/:id')
+router.delete('/:id', booksCtrl.deleteBook)
 
 // router.get('/bestrating')
-// router.get('/:id')
-// router.get('/')
+router.get('/:id', booksCtrl.getOneBook)
+router.get('/', booksCtrl.getAllBooks)
 
 module.exports = router;
