@@ -1,9 +1,18 @@
-
+require('dotenv').config();
 const express = require('express');
+const mongoose = require('mongoose')
 
 const app = express();
 
+// Se connecter a MongoDB
+mongoose.connect(process.env.MONGODB_URI)
+    .then(() => console.log('Connexion à MongoDB réussie!'))
+    .catch(error => console.error(
+        'Connexion à MongoDB échouée :',
+        error.message
+    ));
 
+// Gérer les erreurs de CORS
 app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content, Accept, Content-Type, Authorization');
