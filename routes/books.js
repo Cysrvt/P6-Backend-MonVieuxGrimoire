@@ -1,13 +1,14 @@
 const express = require('express');
-const booksCtrl = require('../controllers/books')
-const auth = require('../middlewares/auth')
+const booksCtrl = require('../controllers/books');
+const auth = require('../middlewares/auth');
+const multer = require('../middlewares/multer-config');
 
 const router = express.Router();
 
-router.post('/', auth, booksCtrl.createBook)
+router.post('/', auth, multer, booksCtrl.createBook)
 // router.post('/:id/rating')
 
-router.put('/:id', auth, booksCtrl.updateBook)
+router.put('/:id', auth, multer, booksCtrl.updateBook)
 
 router.delete('/:id', auth, booksCtrl.deleteBook)
 
