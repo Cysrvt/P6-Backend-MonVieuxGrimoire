@@ -1,4 +1,5 @@
-const Book = require('../models/book')
+const Book = require('../models/book');
+const fs = require('fs');
 
 
 exports.createBook = (req, res, next) => {
@@ -26,12 +27,21 @@ exports.updateBook = (req, res, next) => {
         ...JSON.parse(req.body.book),
         imageUrl: `${req.protocol}://${req.get('host')}/images/${req.file.filename}`
     } : { ...req.body };
-    delete bookObject._userId;
+    delete bookObject.userId;
     Book.findOne({ _id: req.params.id })
         .then((book) => {
             if (book.userId != req.auth.userId) {
                 res.status(403).json({ message: 'unauthorized request' })
             } else {
+                if (req.file) {
+                    const filename = book.imageUrl.split('/images/')[1];
+                    fs.unlink(`images/${filename}`, (error) => {
+                        if (error) {
+                            console.log(error);
+                        }
+                    });
+                }
+
                 Book.updateOne({ _id: req.params.id }, { ...bookObject, _id: req.params.id })
                     .then(() => res.status(200).json({ message: 'Livre modifié ! ' }))
                     .catch(error => res.status(400).json({ error }));
