@@ -29,7 +29,7 @@ exports.updateBook = (req, res, next) => {
             } else {
                 if (req.file) {
                     const filename = book.imageUrl.split('/images/')[1];
-                    fs.unlink(`images/${filename}`, () => {
+                    fs.unlink(`images/${filename}`, (error) => {
                         if (error) {
                             console.log(error);
                         }
