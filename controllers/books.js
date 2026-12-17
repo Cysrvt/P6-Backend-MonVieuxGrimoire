@@ -21,12 +21,25 @@ exports.createBook = async (req, res, next) => {
         }
 
         const bookObject = JSON.parse(req.body.book);
-        delete bookObject._id;
+
+        const grade = bookObject.ratings[0].grade;
+
+        if (!Number.isInteger(grade) || grade < 0 || grade > 5) {
+            throw new Error('Note invalide !');
+        }
 
         const book = new Book({
-            ...bookObject,
+            title: bookObject.title,
+            author: bookObject.author,
+            year: bookObject.year,
+            genre: bookObject.genre,
             userId: req.auth.userId,
-            imageUrl: `${req.protocol}://${req.get('host')}/images/${req.file.filename}`
+            imageUrl: `${req.protocol}://${req.get('host')}/images/${req.file.filename}`,
+            ratings: [{
+                userId: req.auth.userId,
+                grade: grade
+            }],
+            averageRating: grade
         });
 
         await book.save();
@@ -59,17 +72,24 @@ exports.updateBook = async (req, res, next) => {
             });
         }
 
-        const bookObject = req.file ? {
-            ...JSON.parse(req.body.book),
-            imageUrl: `${req.protocol}://${req.get('host')}/images/${req.file.filename}`
-        } : { ...req.body };
+        const bookObject = req.file
+            ? JSON.parse(req.body.book)
+            : req.body;
 
-        delete bookObject.userId;
-        delete bookObject._id;
+        const updatedBook = {
+            title: bookObject.title,
+            author: bookObject.author,
+            year: bookObject.year,
+            genre: bookObject.genre
+        };
+
+        if (req.file) {
+            updatedBook.imageUrl = `${req.protocol}://${req.get('host')}/images/${req.file.filename}`;
+        }
 
         await Book.updateOne(
             { _id: req.params.id },
-            bookObject,
+            updatedBook,
             { runValidators: true }
         );
 
