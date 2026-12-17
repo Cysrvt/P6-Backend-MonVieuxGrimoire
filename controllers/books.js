@@ -58,17 +58,17 @@ exports.updateBook = async (req, res, next) => {
     try {
         const book = await Book.findOne({ _id: req.params.id });
 
-        if (book.userId !== req.auth.userId) {
-            deleteImage(req.file?.filename);
-            return res.status(403).json({
-                message: 'Requête non autorisée !'
-            });
-        }
-
         if (!book) {
             deleteImage(req.file?.filename);
             return res.status(404).json({
                 message: 'Livre introuvable !'
+            });
+        }
+
+        if (book.userId !== req.auth.userId) {
+            deleteImage(req.file?.filename);
+            return res.status(403).json({
+                message: 'Requête non autorisée !'
             });
         }
 
@@ -111,15 +111,15 @@ exports.deleteBook = async (req, res, next) => {
     try {
         const book = await Book.findOne({ _id: req.params.id });
 
-        if (book.userId !== req.auth.userId) {
-            return res.status(403).json({
-                message: 'Requête non autorisée !'
-            });
-        }
-
         if (!book) {
             return res.status(404).json({
                 message: 'Livre introuvable !'
+            });
+        }
+
+        if (book.userId !== req.auth.userId) {
+            return res.status(403).json({
+                message: 'Requête non autorisée !'
             });
         }
 
@@ -149,40 +149,49 @@ exports.getAllBooks = (req, res, next) => {
 };
 
 
-exports.addRating = (req, res, next) => {
-    Book.findOne({ _id: req.params.id })
-        .then((book) => {
-            if (!book) {
-                return res.status(404).json({ message: 'Livre introuvable !' });
-            }
+exports.addRating = async (req, res, next) => {
+    try {
+        const book = await Book.findOne({ _id: req.params.id });
 
-            const userId = req.auth.userId;
-            const grade = req.body.rating;
+        if (!book) {
+            return res.status(404).json({
+                message: 'Livre introuvable !'
+            });
+        }
 
-            if (!Number.isInteger(grade) || grade < 0 || grade > 5) {
-                return res.status(400).json({
-                    message: 'Note invalide !'
-                });
-            }
+        const userId = req.auth.userId;
+        const grade = req.body.rating;
 
-            if (book.ratings.some(rating => rating.userId === userId)) {
-                return res.status(404).json({ message: 'Vous avez déjà noté ce livre !' });
-            }
-            book.ratings.push({
-                userId: userId,
-                grade: grade
-            })
+        if (!Number.isInteger(grade) || grade < 0 || grade > 5) {
+            return res.status(400).json({
+                message: 'Note invalide !'
+            });
+        }
 
-            const totalRatings = book.ratings.reduce(
-                (total, rating) => total + rating.grade, 0
-            );
+        if (book.ratings.some(rating => rating.userId === userId)) {
+            return res.status(400).json({
+                message: 'Vous avez déjà noté ce livre !'
+            });
+        }
 
-            book.averageRating = totalRatings / book.ratings.length;
+        book.ratings.push({
+            userId: userId,
+            grade: grade
+        });
 
-            book.save()
-                .then(updatedBook => res.status(200).json(updatedBook))
-                .catch(error => res.status(400).json({ error }));
-        })
+        const totalRatings = book.ratings.reduce(
+            (total, rating) => total + rating.grade, 0
+        );
+
+        book.averageRating = totalRatings / book.ratings.length;
+
+        const updatedBook = await book.save();
+
+        res.status(200).json(updatedBook);
+
+    } catch (error) {
+        res.status(400).json({ error });
+    }
 };
 
 exports.getBestRating = (req, res, next) => {
