@@ -4,12 +4,9 @@ const mongoose = require('mongoose');
 const booksRoutes = require('./routes/books')
 const userRoutes = require('./routes/user')
 const path = require('path');
-const fs = require('fs');
 
 const app = express();
 
-//Créer automatiquement le dossier "images" au démarrage du serveur
-fs.mkdirSync(path.join(__dirname, 'images'), { recursive: true });
 
 // Se connecter a MongoDB
 mongoose.connect(process.env.MONGODB_URI)
