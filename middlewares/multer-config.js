@@ -1,22 +1,36 @@
 const multer = require('multer');
-const path = require('path');
 
-const MIME_TYPES = {
-    'image/jpg': 'jpg',
-    'image/jpeg': 'jpg',
-    'image/png': 'png',
-    'image/webp': 'webp'
-};
+const storage = multer.memoryStorage();
 
-const storage = multer.diskStorage({
-    destination: (req, file, callback) => {
-        callback(null, 'images');
+const MIME_TYPES = [
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp'
+];
+
+const upload = multer({
+    storage: storage,
+    limits: {
+        fileSize: 5 * 1024 * 1024
     },
-    filename: (req, file, callback) => {
-        const name = path.parse(file.originalname).name.split(' ').join('_');
-        const extension = MIME_TYPES[file.mimetype];
-        callback(null, name + Date.now() + '.' + extension);
+    fileFilter: (req, file, callback) => {
+        if (MIME_TYPES.includes(file.mimetype)) {
+            callback(null, true);
+        } else {
+            callback(new Error('Format d’image non autorisé'));
+        }
     }
-});
+}).single('image');
 
-module.exports = multer({ storage: storage }).single('image');
+module.exports = (req, res, next) => {
+    upload(req, res, (error) => {
+        if (error) {
+            return res.status(400).json({
+                message: error.message
+            });
+        }
+
+        next();
+    });
+};
