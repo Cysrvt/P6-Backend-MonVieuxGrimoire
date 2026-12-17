@@ -2,61 +2,118 @@ const Book = require('../models/book');
 const fs = require('fs');
 
 
-exports.createBook = (req, res, next) => {
-    const bookObject = JSON.parse(req.body.book);
-    delete bookObject._id;
-    delete bookObject._userId;
-    const book = new Book({
-        ...bookObject,
-        userId: req.auth.userId,
-        imageUrl: `${req.protocol}://${req.get('host')}/images/${req.file.filename}`
-    });
-    book.save()
-        .then(() => res.status(201).json({ message: 'Livre enregistré ! ' }))
-        .catch(error => res.status(400).json({ error }));
+const deleteImage = (filename) => {
+    if (filename) {
+        fs.unlink(`images/${filename}`, (error) => {
+            if (error) {
+                console.error(error);
+            }
+        });
+    }
 };
 
-exports.updateBook = (req, res, next) => {
-    const bookObject = req.file ? {
-        ...JSON.parse(req.body.book),
-        imageUrl: `${req.protocol}://${req.get('host')}/images/${req.file.filename}`
-    } : { ...req.body };
-    delete bookObject.userId;
-    Book.findOne({ _id: req.params.id })
-        .then((book) => {
-            if (book.userId != req.auth.userId) {
-                res.status(403).json({ message: 'unauthorized request' })
-            } else {
-                if (req.file) {
-                    const filename = book.imageUrl.split('/images/')[1];
-                    fs.unlink(`images/${filename}`, (error) => {
-                        if (error) {
-                            console.log(error);
-                        }
-                    });
-                }
-                Book.updateOne({ _id: req.params.id }, { ...bookObject, _id: req.params.id })
-                    .then(() => res.status(200).json({ message: 'Livre modifié ! ' }))
-                    .catch(error => res.status(400).json({ error }));
-            }
-        })
+exports.createBook = async (req, res, next) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({
+                message: 'Une image est obligatoire !'
+            });
+        }
+
+        const bookObject = JSON.parse(req.body.book);
+        delete bookObject._id;
+
+        const book = new Book({
+            ...bookObject,
+            userId: req.auth.userId,
+            imageUrl: `${req.protocol}://${req.get('host')}/images/${req.file.filename}`
+        });
+
+        await book.save();
+
+        res.status(201).json({
+            message: 'Livre enregistré !'
+        });
+
+    } catch (error) {
+        deleteImage(req.file?.filename);
+        res.status(400).json({ error });
+    }
 };
 
-exports.deleteBook = (req, res, next) => {
-    Book.findOne({ _id: req.params.id })
-        .then((book) => {
-            if (book.userId != req.auth.userId) {
-                res.status(403).json({ message: 'unauthorized request' })
-            } else {
-                const filename = book.imageUrl.split('/images/')[1];
-                fs.unlink(`images/${filename}`, () => {
-                    Book.deleteOne({ _id: req.params.id })
-                        .then(() => res.status(200).json({ message: 'Livre supprimé ! ' }))
-                        .catch(error => res.status(400).json({ error }));
-                });
-            }
-        })
+exports.updateBook = async (req, res, next) => {
+    try {
+        const book = await Book.findOne({ _id: req.params.id });
 
+        if (book.userId !== req.auth.userId) {
+            deleteImage(req.file?.filename);
+            return res.status(403).json({
+                message: 'Requête non autorisée !'
+            });
+        }
+
+        if (!book) {
+            deleteImage(req.file?.filename);
+            return res.status(404).json({
+                message: 'Livre introuvable !'
+            });
+        }
+
+        const bookObject = req.file ? {
+            ...JSON.parse(req.body.book),
+            imageUrl: `${req.protocol}://${req.get('host')}/images/${req.file.filename}`
+        } : { ...req.body };
+
+        delete bookObject.userId;
+        delete bookObject._id;
+
+        await Book.updateOne(
+            { _id: req.params.id },
+            bookObject,
+            { runValidators: true }
+        );
+
+        if (req.file) {
+            deleteImage(book.imageUrl.split('/images/')[1]);
+        }
+
+        res.status(200).json({
+            message: 'Livre modifié !'
+        });
+
+    } catch (error) {
+        deleteImage(req.file?.filename);
+        res.status(400).json({ error });
+    }
+};
+
+exports.deleteBook = async (req, res, next) => {
+    try {
+        const book = await Book.findOne({ _id: req.params.id });
+
+        if (book.userId !== req.auth.userId) {
+            return res.status(403).json({
+                message: 'Requête non autorisée !'
+            });
+        }
+
+        if (!book) {
+            return res.status(404).json({
+                message: 'Livre introuvable !'
+            });
+        }
+
+        await Book.deleteOne({ _id: req.params.id });
+
+        deleteImage(book.imageUrl.split('/images/')[1]);
+
+        res.status(200).json({
+            message: 'Livre supprimé !'
+        });
+
+    } catch (error) {
+        res.status(500).json({ error });
+    }
 };
 
 exports.getOneBook = (req, res, next) => {
