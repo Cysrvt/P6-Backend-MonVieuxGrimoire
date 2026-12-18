@@ -136,16 +136,38 @@ exports.deleteBook = async (req, res, next) => {
     }
 };
 
-exports.getOneBook = (req, res, next) => {
-    Book.findOne({ _id: req.params.id })
-        .then((book) => res.status(200).json(book))
-        .catch(error => res.status(400).json({ error }));
+exports.getOneBook = async (req, res, next) => {
+    try {
+        const book = await Book.findById(req.params.id);
+
+        if (!book) {
+            return res.status(404).json({
+                message: 'Livre introuvable !'
+            });
+        }
+
+        res.status(200).json(book);
+
+    } catch (error) {
+        res.status(400).json({
+            message: 'Impossible de récupérer le livre'
+        });
+    }
 };
 
-exports.getAllBooks = (req, res, next) => {
-    Book.find()
-        .then((books) => res.status(200).json(books))
-        .catch(error => res.status(400).json({ error }));
+exports.getAllBooks = async (req, res, next) => {
+    try {
+        const books = await Book.find();
+
+        res.status(200).json(books);
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: 'Impossible de récupérer les livres'
+        });
+    }
 };
 
 
@@ -194,10 +216,19 @@ exports.addRating = async (req, res, next) => {
     }
 };
 
-exports.getBestRating = (req, res, next) => {
-    Book.find()
-        .sort({ averageRating: -1 })
-        .limit(3)
-        .then(books => res.status(200).json(books))
-        .catch(error => res.status(400).json({ error }));
+exports.getBestRating = async (req, res, next) => {
+    try {
+        const books = await Book.find()
+            .sort({ averageRating: -1 })
+            .limit(3);
+
+        res.status(200).json(books);
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: 'Impossible de récupérer les livres les mieux notés'
+        });
+    }
 };
