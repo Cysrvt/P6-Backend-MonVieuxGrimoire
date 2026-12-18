@@ -4,7 +4,7 @@
 
 Mon Vieux Grimoire est un projet réalisé dans le cadre de la formation Développeur Web d'OpenClassrooms.
 
-L'objectif est de développer une API REST pour un site de référencement et de notation de livres, permettant aux utilisateurs de partager leurs lectures et de consulter les avis des autres membres.
+Ce dépôt contient la partie backend de l'application, permettant de gérer les utilisateurs, les livres, les couvertures et les systèmes de notation grâce à une API REST.
 
 ## Technologies utilisées
 
@@ -26,21 +26,30 @@ L'objectif est de développer une API REST pour un site de référencement et de
 - Notation des livres de 0 à 5.
 - Calcul automatique de la moyenne des notes.
 - Affichage des trois livres les mieux notés.
-- Optimisation automatique des images.
+- Optimisation automatique des couvertures de livres.
+- Protection des routes nécessitant une authentification.
+
+## Prérequis
+
+Avant d'installer le projet, disposer des éléments suivants :
+
+- Node.js
+- npm
+- Git
+- Un compte MongoDB Atlas et un cluster MongoDB configuré.
+- Le frontend du projet Mon Vieux Grimoire.
 
 ## Installation
-
-### Prérequis
-
-- Node.js dans une version compatible avec les dépendances.
-- npm.
-- Une base de données MongoDB.
-- Le front-end fourni par OpenClassrooms.
 
 ### 1. Cloner le dépôt
 
 ```bash
 git clone https://github.com/Cysrvt/P6-Backend-MonVieuxGrimoire.git
+```
+
+Accéder au dossier du projet :
+
+```bash
 cd P6-Backend-MonVieuxGrimoire
 ```
 
@@ -52,17 +61,58 @@ npm install
 
 ### 3. Configurer les variables d'environnement
 
-Créer un fichier `.env` à la racine du projet en utilisant le fichier `.env.example` comme modèle.
+Créer un fichier `.env` à la racine du projet en utilisant le fichier `.env.example` fourni.
 
-```env
+```bash
+cp .env.example .env
+```
+
+Le fichier `.env` doit contenir les variables suivantes :
+
+```dotenv
 PORT=4000
-MONGODB_URI=your_mongodb_connection_string
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>/<database>
 JWT_SECRET=your_secret_key
 ```
 
-Renseigner une chaîne de connexion MongoDB valide ainsi qu'une clé secrète JWT personnelle et suffisamment robuste.
+#### Configuration de MongoDB
 
-### 4. Démarrer le serveur
+Depuis MongoDB Atlas :
+
+- Créer ou sélectionner un cluster.
+- Créer un utilisateur disposant des droits de lecture et d'écriture sur la base de données.
+- Autoriser son adresse IP dans les paramètres d'accès réseau.
+- Récupérer la chaîne de connexion MongoDB.
+- Renseigner cette chaîne de connexion dans la variable `MONGODB_URI`.
+- Indiquer le nom de la base de données souhaitée dans la chaîne de connexion.
+
+La base de données sera automatiquement créée lors du premier enregistrement de données.
+
+#### Génération de la clé secrète JWT
+
+Exécuter la commande suivante dans le terminal afin de générer une clé secrète aléatoire :
+
+```bash
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+```
+
+Copier la clé générée dans la variable `JWT_SECRET` du fichier `.env`.
+
+Le fichier `.env` contient des informations confidentielles et ne doit jamais être publié sur GitHub.
+
+### 4. Créer le dossier images
+
+Créer un dossier `images` à la racine du backend :
+
+```bash
+mkdir images
+```
+
+Ce dossier permet de stocker les couvertures des livres après leur optimisation par Sharp.
+
+Le dossier et les images qu'il contient ne sont pas versionnés sur GitHub.
+
+### 5. Démarrer le serveur
 
 ```bash
 node server.js
@@ -70,9 +120,29 @@ node server.js
 
 Le serveur est accessible à l'adresse :
 
-`http://localhost:4000`
+http://localhost:4000
 
-Le dossier `images` est automatiquement créé au démarrage du serveur.
+Une fois le serveur démarré, vérifier que la connexion à MongoDB est réussie dans le terminal.
+
+### 6. Démarrer le frontend
+
+Accéder au dossier du frontend du projet Mon Vieux Grimoire dans un autre terminal.
+
+Installer les dépendances :
+
+```bash
+npm install
+```
+
+Démarrer le frontend :
+
+```bash
+npm start
+```
+
+L'application est accessible à l'adresse suivante :
+
+http://localhost:3000
 
 ## Structure du projet
 
@@ -92,64 +162,80 @@ P6-Backend-MonVieuxGrimoire/
 │   ├── books.js
 │   └── user.js
 ├── images/
+├── .env
 ├── .env.example
 ├── .gitignore
 ├── app.js
+├── server.js
 ├── package.json
 ├── package-lock.json
-├── README.md
-└── server.js
+└── README.md
 ```
 
-- `controllers` : logique métier de l'application.
-- `middlewares` : authentification, gestion et optimisation des images.
-- `models` : schémas de données Mongoose.
-- `routes` : définition des routes de l'API.
-- `images` : stockage des couvertures de livres.
-- `app.js` : configuration de l'application Express.
-- `server.js` : démarrage du serveur HTTP.
+- `controllers/` : gestion de la logique métier de l'application.
+- `middlewares/` : authentification, gestion et optimisation des images.
+- `models/` : définition des schémas de données Mongoose.
+- `routes/` : définition des routes de l'API.
+- `images/` : stockage local des couvertures de livres.
+- `app.js` : configuration de l'application Express et connexion à MongoDB.
+- `server.js` : création et démarrage du serveur HTTP.
+- `.env` : variables d'environnement confidentielles.
+- `.env.example` : modèle de configuration des variables d'environnement.
 
 ## Routes de l'API
 
+### Authentification
+
 | Méthode | Route | Description | Authentification |
 |---|---|---|---|
-| POST | /api/auth/signup | Inscription | Non |
-| POST | /api/auth/login | Connexion | Non |
-| GET | /api/books | Récupérer tous les livres | Non |
-| GET | /api/books/bestrating | Récupérer les trois meilleurs livres | Non |
-| GET | /api/books/:id | Récupérer un livre | Non |
-| POST | /api/books | Ajouter un livre | Oui |
-| PUT | /api/books/:id | Modifier un livre | Oui |
-| DELETE | /api/books/:id | Supprimer un livre | Oui |
-| POST | /api/books/:id/rating | Noter un livre | Oui |
+| POST | `/api/auth/signup` | Inscription d'un utilisateur | Non |
+| POST | `/api/auth/login` | Connexion d'un utilisateur | Non |
+
+### Livres
+
+| Méthode | Route | Description | Authentification |
+|---|---|---|---|
+| GET | `/api/books` | Récupérer tous les livres | Non |
+| GET | `/api/books/bestrating` | Récupérer les trois livres les mieux notés | Non |
+| GET | `/api/books/:id` | Récupérer un livre | Non |
+| POST | `/api/books` | Ajouter un livre | Oui |
+| PUT | `/api/books/:id` | Modifier un livre | Oui |
+| DELETE | `/api/books/:id` | Supprimer un livre | Oui |
+| POST | `/api/books/:id/rating` | Noter un livre | Oui |
 
 ## Sécurité
 
-Plusieurs mesures de sécurité sont mises en place :
+Plusieurs mesures de sécurité ont été mises en place :
 
 - Hachage des mots de passe avec Bcrypt.
-- Authentification par token JWT valable 24 heures.
-- Unicité des adresses électroniques.
-- Protection des informations sensibles par des variables d'environnement.
-- Vérification des droits de modification et de suppression des livres.
-- Contrôle des propriétés reçues lors de la création et de la modification des livres.
-- Validation des notes et vérification des doublons de notation.
-- Contrôle du format et de la taille des images envoyées.
+- Vérification de l'unicité des adresses email.
+- Authentification par token JWT avec une durée de validité de 24 heures.
+- Protection des routes sensibles par un middleware d'authentification.
+- Vérification de l'identité du propriétaire avant la modification ou la suppression d'un livre.
+- Sélection explicite des données autorisées lors de la création et de la modification d'un livre.
+- Validation des notes comprises entre 0 et 5.
+- Limitation à une seule note par utilisateur et par livre.
+- Vérification du format et de la taille des images envoyées.
+- Protection des informations confidentielles grâce aux variables d'environnement.
 
 ## Optimisation des images et Green Code
 
-Afin de limiter l'espace de stockage et le volume de données transférées, les images sont optimisées avec Sharp.
+Dans une démarche de Green Code, les couvertures des livres sont optimisées automatiquement grâce à Sharp.
 
-- Formats acceptés : JPEG, PNG et WebP.
-- Taille maximale des fichiers envoyés : 5 Mo.
-- Redimensionnement dans une limite de 800 × 1200 pixels.
+Les optimisations réalisées sont les suivantes :
+
+- Limitation de la taille des fichiers envoyés à 5 Mo.
+- Acceptation des formats JPEG/JPG, PNG et WebP.
+- Redimensionnement des images dans une limite de 800 × 1200 pixels.
 - Conservation des proportions originales.
-- Aucun agrandissement des petites images.
-- Conversion au format WebP avec une qualité de 80.
-- Suppression des anciennes images lors du remplacement d'une couverture ou de la suppression d'un livre.
-- Nettoyage des nouvelles images lorsque l'enregistrement ou la modification d'un livre échoue.
+- Absence d'agrandissement des images de petite taille.
+- Conversion au format WebP.
+- Compression avec une qualité de 80 %.
+- Génération d'un nom de fichier unique.
+- Suppression des anciennes couvertures lors du remplacement d'une image.
+- Suppression des couvertures associées lors de la suppression d'un livre.
 
-Ces optimisations contribuent à réduire la consommation de ressources de l'application.
+Ces optimisations permettent de réduire l'espace de stockage utilisé, le volume de données transférées et le temps de chargement des images.
 
 ## Auteur
 
